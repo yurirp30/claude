@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id          String   @id @default(uuid())
+  nome        String
+  slug        String   @unique
+  cnpj        String?
+  uf          String
+  cidade      String
+  pixelMeta   String?
+  pixelGoogle String?
+  whatsapp    String?
+  logoUrl     String?
+  status      String   @default("trial") // trial, ativa, suspensa
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users        User[]
+  leads        Lead[]
+  testSessions TestSession[]
+  visagismoResults VisagismoResult[]
+  events       Event[]
+}
+
+model User {
+  id         String   @id @default(uuid())
+  tenantId   String?
+  nome       String
+  email      String   @unique
+  senhaHash  String
+  role       String   @default("seller") // admin, owner, manager, seller
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+}
+
+model Lead {
+  id              String    @id @default(uuid())
+  tenantId        String
+  nome            String
+  telefone        String
+  email           String
+  idade           Int?
+  dataNascimento  DateTime?
+  sexo            String
+  status          String    @default("novo") // novo, contatado, agendado, venda, perdido
+  motivoPerda     String?   // nao_respondeu, sem_interesse, fora_regiao, preco, outro
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  lastContactedAt DateTime?
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  testSessions TestSession[]
+  visagismoResults VisagismoResult[]
+  events       Event[]
+}
+
+model TestSession {
+  id                   String    @id @default(uuid())
+  tenantId             String
+  leadId               String
+  etapaAtual           String    @default("start")
+  respostasAnamnese    String?   // JSON
+  respostasIshihara    String?   // JSON
+  respostasSnellenLonge String?  // JSON
+  respostasSnellenPerto String?  // JSON
+  respostasDuocromia   String?   // JSON
+  respostasVisagismo   String?   // JSON
+  scoreFinal           Int?
+  riscoNivel           String?   // baixo, medio, alto
+  recomendacaoConsulta String?   // suave, recomendada, urgente
+  completedAcuidade    Boolean   @default(false)
+  completedVisagismo   Boolean   @default(false)
+  startedAt            DateTime  @default(now())
+  completedAt          DateTime?
+  updatedAt            DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  lead   Lead   @relation(fields: [leadId], references: [id])
+  visagismoResult VisagismoResult?
+}
+
+model VisagismoResult {
+  id                String   @id @default(uuid())
+  tenantId          String
+  leadId            String
+  sessionId         String   @unique
+  fotoOriginalUrl   String?
+  imagemDossieUrl   String?
+  formatoRosto      String?
+  paletaCores       String?  // JSON array
+  recomendacoesTexto String?
+  createdAt         DateTime @default(now())
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id])
+  lead    Lead        @relation(fields: [leadId], references: [id])
+  session TestSession @relation(fields: [sessionId], references: [id])
+}
+
+model Event {
+  id        String   @id @default(uuid())
+  tenantId  String
+  leadId    String?
+  sessionId String?
+  type      String   // session_started, step_completed, acuidade_completed, visagismo_completed, lead_created, lead_status_changed
+  meta      String?  // JSON
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  lead   Lead?  @relation(fields: [leadId], references: [id])
+}
+
+model InterestForm {
+  id        String   @id @default(uuid())
+  nome      String
+  whatsapp  String
+  email     String
+  nomeOtica String
+  uf        String
+  createdAt DateTime @default(now())
+}
+
+model Asset {
+  id        String   @id @default(uuid())
+  tipo      String   // ishihara, snellen_longe, snellen_perto, duocromia
+  nome      String
+  url       String
+  gabarito  String?  // expected answer
+  ordem     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
